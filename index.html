@@ -1302,7 +1302,7 @@
 
       document.getElementById('printReceipt').innerHTML = `
         <h4>${bill.storeName || 'Sahu Provision Store'}</h4>
-        <div>${bill.billNo ? `Bill: ${bill.billNo} | ` : ''}${now}</div>
+        <div>${bill.billNo ? `Estimate: ${bill.billNo} | ` : ''}${now}</div>
         ${bill.mobileNo ? `<div>Mob: ${bill.mobileNo}</div>` : ''}
         <div class="r-line"></div>
         <table>
@@ -1342,7 +1342,7 @@
       const total = bill.items.reduce((s, i) => s + i.price * i.qty, 0);
       const lines = [
         `*${bill.storeName || 'Sahu Provision Store'}*`,
-        `Bill No: ${bill.billNo}`,
+        `Estimate No: ${bill.billNo}`,
         `--------------------`,
         ...bill.items.map((i, idx) => `${idx + 1}. ${i.name} (${i.qty} ${i.unit} x ₹${i.price}) = ₹${(i.price * i.qty).toFixed(2)}`),
         `--------------------`,
