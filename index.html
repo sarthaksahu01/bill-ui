@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sahu Provision Store — POS Billing</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg: #f4f7f6;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #00ca9e;
+      --primary-hover: #00b38c;
+      --blue: #007bff;
+      --slate: #334155;
+      --danger: #e11d48;
+      --amber: #f59e0b;
+      --radius: 10px;
+      --shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Header */
+    .topbar {
+      background: var(--card);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+
+    .badge {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 999px;
+    }
+
+    .badge-btn {
+      cursor: pointer;
+      color: var(--text);
+      background: #f0fdfa;
+      border-color: #99f6e4;
+      transition: background 0.15s;
+    }
+
+    .badge-btn:hover { background: #ccfbf1; }
+
+    .btn {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, opacity 0.15s;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-blue { background: var(--blue); color: #fff; }
+    .btn-blue:hover { opacity: 0.9; }
+    .btn-slate { background: var(--slate); color: #fff; }
+    .btn-slate:hover { opacity: 0.9; }
+    .btn-outline { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+    .btn-outline:hover { background: #f8fafc; }
+
+    .bill-tabs {
+      display: flex;
+      gap: 8px;
+    }
+
+    .bill-tab {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .bill-tab.active {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    /* Main Layout */
+    .workspace {
+      display: grid;
+      grid-template-columns: 1.85fr 1fr;
+      gap: 16px;
+      padding: 16px 20px;
+      flex: 1;
+      max-width: 1500px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Form Controls */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .input {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      background: #fff;
+    }
+
+    .input:focus { border-color: var(--blue); }
+
+    /* Universal Scan & Search Row */
+    .scan-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .scan-box-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 240px;
+    }
+
+    .scan-input {
+      width: 100%;
+      padding: 11px 14px;
+      border: 2px solid var(--primary);
+      border-radius: 8px;
+      font-size: 15px;
+      outline: none;
+      background: #fff;
+    }
+
+    .scan-input:focus { box-shadow: 0 0 0 3px rgba(0, 202, 158, 0.18); }
+
+    .search-results {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
+      max-height: 300px;
+      overflow-y: auto;
+      z-index: 30;
+      display: none;
+    }
+
+    .search-results.open { display: block; }
+
+    .search-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+
+    .search-item:hover,
+    .search-item.highlighted { background: #f0fdfa; }
+    .search-item:last-child { border-bottom: none; }
+
+    .household-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #f8fafc;
+    }
+
+    .household-toggle input {
+      width: 17px;
+      height: 17px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    /* Billing Table */
+    .table-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow-x: auto;
+      flex: 1;
+      min-height: 260px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      min-width: 680px;
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 700;
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 9px 8px;
+      border-bottom: 1px solid #f1f5f9;
+      vertical-align: middle;
+    }
+
+    .unit-btn {
+      background: none;
+      border: none;
+      color: var(--blue);
+      font-weight: 700;
+      font-size: 13px;
+      text-decoration: underline;
+      cursor: pointer;
+      padding: 2px 4px;
+    }
+
+    .cell-input {
+      width: 72px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: 13.5px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+    }
+
+    .price-input { border: 1.5px solid var(--amber); }
+    .qty-input { border: 1.5px solid var(--primary); width: 62px; }
+
+    .del-btn {
+      background: none;
+      border: none;
+      color: var(--danger);
+      font-size: 18px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .del-btn:hover { background: #fff1f2; }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 40px 16px;
+      font-size: 14px;
+    }
+
+    /* Footer */
+    .bill-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+
+    .total-box {
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+    }
+
+    .total-sub {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--muted);
+      display: block;
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Right Pane: Categories */
+    .section-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      overflow-y: auto;
+      max-height: calc(100vh - 170px);
+    }
+
+    .cat-card {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px 12px;
+      text-align: center;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .cat-card:hover {
+      border-color: var(--primary);
+      background: #f0fdfa;
+    }
+
+    .cat-count {
+      display: block;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-backdrop.open { display: flex; }
+
+    .modal {
+      background: #fff;
+      border-radius: 12px;
+      width: 100%;
+      max-width: 580px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.2);
+      overflow: hidden;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .modal-header h3 { font-size: 17px; font-weight: 700; }
+
+    .modal-close {
+      background: none;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      color: var(--muted);
+      padding: 0 6px;
+    }
+
+    .modal-body {
+      overflow-y: auto;
+      padding: 6px 20px 16px;
+    }
+
+    .modal-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+    }
+
+    .prod-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 4px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+    }
+
+    .prod-row:hover { background: #f8fafc; }
+    .prod-row:last-child { border-bottom: none; }
+    .prod-name { font-size: 14.5px; font-weight: 600; }
+    .prod-code { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .prod-price { font-size: 15px; font-weight: 700; color: var(--primary-hover); white-space: nowrap; }
+
+    .sale-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 12px 0;
+      border-bottom: 1px solid #f1f5f9;
+    }
+
+    .sale-row:last-child { border-bottom: none; }
+
+    .tag {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-left: 6px;
+      background: #e2e8f0;
+      color: var(--text);
+    }
+
+    .tag-rec { background: #e0f2fe; color: #0369a1; }
+    .tag-prt { background: #dcfce7; color: #15803d; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--text);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 60;
+    }
+
+    .toast.show { opacity: 1; }
+
+    /* 58mm Thermal Receipt (Hidden on screen) */
+    #printReceipt { display: none; }
+
+    @media (max-width: 960px) {
+      .workspace { grid-template-columns: 1fr; }
+      .meta-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #printReceipt, #printReceipt * { visibility: visible; }
+      #printReceipt {
+        display: block;
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 58mm;
+        font-family: monospace;
+        font-size: 11px;
+        color: #000;
+        padding: 4px;
+      }
+      #printReceipt h4 { text-align: center; font-size: 13px; margin-bottom: 4px; }
+      #printReceipt .r-line { border-top: 1px dashed #000; margin: 6px 0; }
+      #printReceipt table { width: 100%; min-width: 0; border-collapse: collapse; font-size: 11px; }
+      #printReceipt th, #printReceipt td { padding: 3px 0; border: none; text-align: left; vertical-align: top; }
+      #printReceipt .col-qty { width: 26px; padding-right: 6px; white-space: nowrap; }
+      #printReceipt .col-amt { text-align: right; padding-left: 8px; white-space: nowrap; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="brand">Sahu Provision Store</span>
+      <label class="btn btn-primary" for="excelInput">Upload Excel</label>
+      <input type="file" id="excelInput" accept=".xlsx,.xls,.csv" hidden />
+      <span class="badge" id="invStatus">12 Demo Items</span>
+      <button class="badge badge-btn" id="salesLogBtn" title="View & export today's bills">Today: 0 bills • ₹0</button>
+    </div>
+    <div class="bill-tabs">
+      <button class="bill-tab active" data-bill="0">Bill 1</button>
+      <button class="bill-tab" data-bill="1">Bill 2</button>
+      <button class="bill-tab" data-bill="2">Bill 3</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left Billing Pane -->
+    <section class="card">
+      <div class="meta-grid">
+        <div class="field">
+          <label for="storeName">Store Name</label>
+          <input id="storeName" class="input" type="text" placeholder="Sahu Provision Store" />
+        </div>
+        <div class="field">
+          <label for="billNo">Bill No</label>
+          <input id="billNo" class="input" type="text" placeholder="SPS-1001" />
+        </div>
+        <div class="field">
+          <label for="mobileNo">Mobile No</label>
+          <input id="mobileNo" class="input" type="tel" placeholder="10-digit mobile" maxlength="15" />
+        </div>
+      </div>
+
+      <!-- Universal Scan + Search Bar -->
+      <div class="scan-row">
+        <div class="scan-box-wrap">
+          <input id="scanBox" class="scan-input" type="text" placeholder="Scan barcode or search product name..." autocomplete="off" autofocus />
+          <div id="scanResults" class="search-results"></div>
+        </div>
+        <label class="household-toggle">
+          <input id="householdCheck" type="checkbox" />
+          Household
+        </label>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>S.No</th>
+              <th>Barcode</th>
+              <th>Product Name</th>
+              <th>Unit</th>
+              <th>MRP</th>
+              <th>Price</th>
+              <th>Quantity</th>
+              <th>Amount</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="billBody"></tbody>
+        </table>
+      </div>
+
+      <div class="bill-footer">
+        <div class="total-box">
+          TOTAL: <span id="grandTotal">₹0.00</span>
+          <span class="total-sub" id="itemCount">0 items</span>
+        </div>
+        <div class="actions">
+          <button class="btn btn-outline" id="clearBillBtn">Clear</button>
+          <button class="btn btn-blue" id="whatsappBtn">WhatsApp</button>
+          <button class="btn btn-slate" id="recordBillBtn">Record Bill</button>
+          <button class="btn btn-primary" id="printBtn">Print Bill</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Quick Picker Pane -->
+    <aside class="card">
+      <div class="section-title">Categories</div>
+      <div id="categoryGrid" class="cat-grid"></div>
+    </aside>
+  </main>
+
+  <!-- Category Products Modal -->
+  <div id="catModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="modalTitle">Products</h3>
+        <button class="modal-close" id="closeModalBtn">×</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- Today's Recorded Sales Modal -->
+  <div id="salesModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="salesModalTitle">Today's Sales</h3>
+        <button class="modal-close" id="closeSalesBtn">×</button>
+      </div>
+      <div class="modal-body" id="salesModalBody"></div>
+      <div class="modal-footer">
+        <button class="btn btn-outline" id="clearTodaySalesBtn">Clear Today</button>
+        <button class="btn btn-primary" id="exportSalesBtn">Export Excel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Thermal Print Area -->
+  <div id="printReceipt"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STORAGE_INV = 'sps_pos_inventory_v1';
+    const STORAGE_BILLS = 'sps_pos_bills_v1';
+    const STORAGE_SALES = 'sps_pos_sales_v1';
+
+    const DEMO_INVENTORY = [
+      { barcode: '8909081001147', name: 'Bounce Biscuit Rs 5', mrp: 5, pricePc: 5, packQty: 12, packPrice: 54, boxQty: null, boxPrice: null, category: 'Biscuit', hhPricePc: 5, hhPackPrice: 56 },
+      { barcode: '8901063370067', name: 'Britannia Goodday Rs 10', mrp: 10, pricePc: 10, packQty: 12, packPrice: 108, boxQty: null, boxPrice: null, category: 'Biscuit', hhPricePc: 10, hhPackPrice: 112 },
+      { barcode: '8901063155565', name: 'Britannia Tiger Crunch Rs 5', mrp: 5, pricePc: 5, packQty: 12, packPrice: 54, boxQty: null, boxPrice: null, category: 'Biscuit', hhPricePc: 5, hhPackPrice: 56 },
+      { barcode: '8905114275356', name: 'All Time Snack Sauce', mrp: 80, pricePc: 40, packQty: null, packPrice: null, boxQty: null, boxPrice: null, category: 'Others', hhPricePc: 50, hhPackPrice: null },
+      { barcode: '8906003983314', name: 'Ashok Meat Masala 100g', mrp: 90, pricePc: 85, packQty: 12, packPrice: 900, boxQty: null, boxPrice: null, category: 'Spices', hhPricePc: 87, hhPackPrice: 950 },
+      { barcode: '8901058017687', name: 'Maggi Rs 15', mrp: 15, pricePc: 13.75, packQty: 12, packPrice: 165, boxQty: null, boxPrice: null, category: 'Others', hhPricePc: 15, hhPackPrice: 168 },
+      { barcode: '8904043901015', name: 'Tata Salt 1Kg', mrp: 30, pricePc: 27, packQty: 50, packPrice: 1300, boxQty: null, boxPrice: null, category: 'Groceries', hhPricePc: 30, hhPackPrice: null },
+      { barcode: '209000000001', name: 'Navratan Oil Rs 1', mrp: 1, pricePc: 1, packQty: 20, packPrice: 15, boxQty: 240, boxPrice: 180, category: 'Oil', hhPricePc: 1, hhPackPrice: 18 },
+      { barcode: '7622202818332', name: 'Cadbury Dairy Milk Rs 10', mrp: 10, pricePc: 9.16, packQty: 12, packPrice: 110, boxQty: null, boxPrice: null, category: 'Chocolates', hhPricePc: 10, hhPackPrice: null },
+      { barcode: '207000000008', name: 'Fun N Foods Sev Samosa Rs 5', mrp: 5, pricePc: 5, packQty: 14, packPrice: 60, boxQty: null, boxPrice: null, category: 'Chips', hhPricePc: 5, hhPackPrice: null },
+      { barcode: '4987176356178', name: 'Vicks Toffee Rs 2', mrp: 2, pricePc: 1, packQty: 225, packPrice: 290, boxQty: null, boxPrice: null, category: 'Candy', hhPricePc: 2, hhPackPrice: null },
+      { barcode: '8901331004601', name: 'Ghari Detergent Powder 1Kg', mrp: 74, pricePc: 70, packQty: null, packPrice: null, boxQty: null, boxPrice: null, category: 'Soaps', hhPricePc: 70, hhPackPrice: null }
+    ];
+
+    const defaultBill = (num) => ({
+      storeName: 'Sahu Provision Store',
+      billNo: `SPS-${1000 + num}`,
+      mobileNo: '',
+      household: false,
+      items: []
+    });
+
+    let inventory = JSON.parse(localStorage.getItem(STORAGE_INV) || 'null') || DEMO_INVENTORY;
+    let bills = JSON.parse(localStorage.getItem(STORAGE_BILLS) || 'null') || [defaultBill(1), defaultBill(2), defaultBill(3)];
+    let salesLog = JSON.parse(localStorage.getItem(STORAGE_SALES) || '[]');
+    let activeBillIdx = 0;
+
+    // Universal Search State
+    let currentMatches = [];
+    let highlightedIdx = -1;
+
+    // DOM Elements
+    const excelInput = document.getElementById('excelInput');
+    const invStatus = document.getElementById('invStatus');
+    const salesLogBtn = document.getElementById('salesLogBtn');
+    const storeNameEl = document.getElementById('storeName');
+    const billNoEl = document.getElementById('billNo');
+    const mobileNoEl = document.getElementById('mobileNo');
+    const scanBox = document.getElementById('scanBox');
+    const scanResults = document.getElementById('scanResults');
+    const householdCheck = document.getElementById('householdCheck');
+    const billBody = document.getElementById('billBody');
+    const grandTotalEl = document.getElementById('grandTotal');
+    const itemCountEl = document.getElementById('itemCount');
+    const categoryGrid = document.getElementById('categoryGrid');
+    const catModal = document.getElementById('catModal');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalBody = document.getElementById('modalBody');
+    const salesModal = document.getElementById('salesModal');
+    const salesModalTitle = document.getElementById('salesModalTitle');
+    const salesModalBody = document.getElementById('salesModalBody');
+    const toastEl = document.getElementById('toast');
+
+    let toastTimer;
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    }
+
+    function todayKey() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function saveBills() {
+      localStorage.setItem(STORAGE_BILLS, JSON.stringify(bills));
+    }
+
+    function saveSales() {
+      localStorage.setItem(STORAGE_SALES, JSON.stringify(salesLog));
+      renderSalesBadge();
+    }
+
+    function numOrNull(v) {
+      if (v === '' || v === null || v === undefined) return null;
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    }
+
+    function fmtPrice(n) {
+      return Number.isInteger(n) ? `₹${n}` : `₹${n.toFixed(2)}`;
+    }
+
+    function incrementBillNo(billNo) {
+      const match = String(billNo || '').match(/^(.*?)(\d+)$/);
+      if (!match) return `SPS-${Date.now().toString().slice(-4)}`;
+      const next = String(Number(match[2]) + 1).padStart(match[2].length, '0');
+      return `${match[1]}${next}`;
+    }
+
+    function getUnitPrice(product, unit, isHousehold) {
+      if (unit === 'PKT') {
+        if (isHousehold && product.hhPackPrice) return product.hhPackPrice;
+        return product.packPrice ?? product.pricePc ?? product.mrp ?? 0;
+      }
+      if (unit === 'BOX') {
+        return product.boxPrice ?? product.packPrice ?? product.pricePc ?? 0;
+      }
+      if (isHousehold && product.hhPricePc) return product.hhPricePc;
+      return product.pricePc ?? product.mrp ?? 0;
+    }
+
+    function getAvailableUnits(product) {
+      const units = ['PCS'];
+      if (product.packPrice || product.hhPackPrice) units.push('PKT');
+      if (product.boxPrice) units.push('BOX');
+      return units;
+    }
+
+    // Parse Sahu Provision Store Excel (supports 2-row header in 'Inventory' sheet or standard 1-row)
+    excelInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+          const sheetName = wb.SheetNames.find(n => n.toLowerCase() === 'inventory') || wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+
+          let headerIdx = rows.findIndex(r => r.some(cell => String(cell).trim().toLowerCase() === 'barcode'));
+          if (headerIdx === -1) headerIdx = 0;
+
+          const headers = rows[headerIdx].map(h => String(h).trim().toLowerCase());
+          const prevRow = headerIdx > 0 ? rows[headerIdx - 1].map(h => String(h).trim().toLowerCase()) : [];
+
+          const colIdx = (names, fallback) => {
+            for (const name of names) {
+              const i = headers.findIndex(h => h === name);
+              if (i !== -1) return i;
+              const j = prevRow.findIndex(h => h === name);
+              if (j !== -1) return j;
+            }
+            return fallback;
+          };
+
+          const iBarcode = colIdx(['barcode'], 0);
+          const iName = colIdx(['product', 'product name', 'item'], 1);
+          const iMrp = colIdx(['mrp'], 2);
+          const iPricePc = colIdx(['price (pc)', 'price', 'rate'], 4);
+          const iPackQty = colIdx(['pack qty'], 5);
+          const iPackPrice = colIdx(['pack price'], 6);
+          const iBoxQty = colIdx(['box qty'], 7);
+          const iBoxPrice = colIdx(['box price'], 8);
+          const iCat = colIdx(['category'], 9);
+          const iHhPc = colIdx(['household price (pc)'], 10);
+          const iHhPack = colIdx(['household pack price'], 11);
+
+          const parsed = [];
+          for (let r = headerIdx + 1; r < rows.length; r++) {
+            const row = rows[r];
+            const barcode = String(row[iBarcode] ?? '').trim();
+            const name = String(row[iName] ?? '').trim();
+            if (!barcode || !name) continue;
+
+            const mrp = numOrNull(row[iMrp]) ?? 0;
+            const pricePc = numOrNull(row[iPricePc]) ?? mrp;
+            const catRaw = String(row[iCat] ?? '').trim();
+
+            parsed.push({
+              barcode,
+              name,
+              mrp,
+              pricePc,
+              packQty: numOrNull(row[iPackQty]),
+              packPrice: numOrNull(row[iPackPrice]),
+              boxQty: numOrNull(row[iBoxQty]),
+              boxPrice: numOrNull(row[iBoxPrice]),
+              category: catRaw || 'Others',
+              hhPricePc: numOrNull(row[iHhPc]),
+              hhPackPrice: numOrNull(row[iHhPack])
+            });
+          }
+
+          if (!parsed.length) {
+            showToast('No products found in Excel');
+            return;
+          }
+
+          inventory = parsed;
+          localStorage.setItem(STORAGE_INV, JSON.stringify(inventory));
+          renderInventoryStatus();
+          renderCategories();
+          showToast(`Loaded ${inventory.length} products`);
+        } catch (err) {
+          console.error(err);
+          showToast('Error reading Excel file');
+        } finally {
+          excelInput.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    function renderInventoryStatus() {
+      const isSaved = Boolean(localStorage.getItem(STORAGE_INV));
+      invStatus.textContent = isSaved ? `${inventory.length} Products` : `${inventory.length} Demo Items`;
+    }
+
+    function addProductToBill(product) {
+      const bill = bills[activeBillIdx];
+      const existing = bill.items.find(it => it.barcode === product.barcode && it.unit === 'PCS');
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        bill.items.push({
+          barcode: product.barcode,
+          name: product.name,
+          unit: 'PCS',
+          mrp: product.mrp,
+          price: getUnitPrice(product, 'PCS', bill.household),
+          qty: 1
+        });
+      }
+      saveBills();
+      renderBill();
+      showToast(`Added ${product.name}`);
+    }
+
+    function renderBill() {
+      const bill = bills[activeBillIdx];
+      storeNameEl.value = bill.storeName;
+      billNoEl.value = bill.billNo;
+      mobileNoEl.value = bill.mobileNo;
+      householdCheck.checked = bill.household;
+
+      if (!bill.items.length) {
+        billBody.innerHTML = `<tr><td colspan="9" class="empty-state">Scan a barcode, search above, or pick a category to start billing.</td></tr>`;
+        grandTotalEl.textContent = '₹0.00';
+        itemCountEl.textContent = '0 items';
+        return;
+      }
+
+      let total = 0;
+      billBody.innerHTML = bill.items.map((item, idx) => {
+        const amt = (Number(item.price) || 0) * (Number(item.qty) || 0);
+        total += amt;
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td style="color:var(--muted);font-size:12.5px;">${item.barcode}</td>
+            <td style="font-weight:600;">${item.name}</td>
+            <td><button class="unit-btn" onclick="cycleUnit(${idx})">${item.unit}</button></td>
+            <td>${fmtPrice(item.mrp)}</td>
+            <td><input class="cell-input price-input" type="number" step="any" min="0" value="${item.price}" onchange="updateItem(${idx}, 'price', this.value)" /></td>
+            <td><input class="cell-input qty-input" type="number" step="any" min="0.1" value="${item.qty}" onchange="updateItem(${idx}, 'qty', this.value)" /></td>
+            <td style="font-weight:700;">${fmtPrice(amt)}</td>
+            <td><button class="del-btn" onclick="removeItem(${idx})" title="Remove">×</button></td>
+          </tr>
+        `;
+      }).join('');
+
+      grandTotalEl.textContent = `₹${total.toFixed(2)}`;
+      itemCountEl.textContent = `${bill.items.length} ${bill.items.length === 1 ? 'item' : 'items'}`;
+    }
+
+    window.cycleUnit = (idx) => {
+      const bill = bills[activeBillIdx];
+      const item = bill.items[idx];
+      const prod = inventory.find(p => p.barcode === item.barcode);
+      if (!prod) return;
+
+      const units = getAvailableUnits(prod);
+      if (units.length <= 1) {
+        showToast('Only PCS available for this item');
+        return;
+      }
+      const nextUnit = units[(units.indexOf(item.unit) + 1) % units.length];
+      item.unit = nextUnit;
+      item.price = getUnitPrice(prod, nextUnit, bill.household);
+      saveBills();
+      renderBill();
+    };
+
+    window.updateItem = (idx, field, val) => {
+      const num = parseFloat(val);
+      bills[activeBillIdx].items[idx][field] = Number.isFinite(num) && num >= 0 ? num : 0;
+      saveBills();
+      renderBill();
+    };
+
+    window.removeItem = (idx) => {
+      bills[activeBillIdx].items.splice(idx, 1);
+      saveBills();
+      renderBill();
+    };
+
+    householdCheck.addEventListener('change', () => {
+      const bill = bills[activeBillIdx];
+      bill.household = householdCheck.checked;
+      bill.items.forEach(item => {
+        const prod = inventory.find(p => p.barcode === item.barcode);
+        if (prod) item.price = getUnitPrice(prod, item.unit, bill.household);
+      });
+      saveBills();
+      renderBill();
+    });
+
+    storeNameEl.addEventListener('input', () => { bills[activeBillIdx].storeName = storeNameEl.value; saveBills(); });
+    billNoEl.addEventListener('input', () => { bills[activeBillIdx].billNo = billNoEl.value; saveBills(); });
+    mobileNoEl.addEventListener('input', () => { bills[activeBillIdx].mobileNo = mobileNoEl.value; saveBills(); });
+
+    // Universal Scan + Live Search Box
+    function closeScanDropdown() {
+      scanResults.classList.remove('open');
+      currentMatches = [];
+      highlightedIdx = -1;
+    }
+
+    function renderScanDropdown() {
+      const isHH = bills[activeBillIdx].household;
+      if (!currentMatches.length) {
+        scanResults.innerHTML = `<div class="search-item" style="color:var(--muted);cursor:default;">No matching products</div>`;
+      } else {
+        scanResults.innerHTML = currentMatches.map((p, idx) => `
+          <div class="search-item ${idx === highlightedIdx ? 'highlighted' : ''}" data-idx="${idx}">
+            <div>
+              <div class="prod-name">${p.name}</div>
+              <div class="prod-code">${p.barcode}</div>
+            </div>
+            <div class="prod-price">${fmtPrice(getUnitPrice(p, 'PCS', isHH))}</div>
+          </div>
+        `).join('');
+      }
+      scanResults.classList.add('open');
+    }
+
+    scanBox.addEventListener('input', () => {
+      const q = scanBox.value.trim().toLowerCase();
+      if (!q) {
+        closeScanDropdown();
+        return;
+      }
+      currentMatches = inventory.filter(p =>
+        p.barcode.toLowerCase().includes(q) || p.name.toLowerCase().includes(q)
+      ).slice(0, 25);
+      highlightedIdx = currentMatches.length ? 0 : -1;
+      renderScanDropdown();
+    });
+
+    scanBox.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') {
+        if (!currentMatches.length) return;
+        e.preventDefault();
+        highlightedIdx = (highlightedIdx + 1) % currentMatches.length;
+        renderScanDropdown();
+        return;
+      }
+      if (e.key === 'ArrowUp') {
+        if (!currentMatches.length) return;
+        e.preventDefault();
+        highlightedIdx = (highlightedIdx - 1 + currentMatches.length) % currentMatches.length;
+        renderScanDropdown();
+        return;
+      }
+      if (e.key === 'Escape') {
+        closeScanDropdown();
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const raw = scanBox.value.trim();
+        if (!raw) return;
+
+        // 1) Exact barcode match (hardware scanner priority)
+        const exact = inventory.find(p => p.barcode === raw);
+        if (exact) {
+          addProductToBill(exact);
+          scanBox.value = '';
+          closeScanDropdown();
+          scanBox.focus();
+          return;
+        }
+
+        // 2) Highlighted search result
+        if (currentMatches.length && highlightedIdx >= 0) {
+          addProductToBill(currentMatches[highlightedIdx]);
+          scanBox.value = '';
+          closeScanDropdown();
+          scanBox.focus();
+          return;
+        }
+
+        showToast(`Not found: ${raw}`);
+        scanBox.select();
+      }
+    });
+
+    scanResults.addEventListener('click', (e) => {
+      const row = e.target.closest('.search-item[data-idx]');
+      if (!row) return;
+      const prod = currentMatches[Number(row.dataset.idx)];
+      if (prod) addProductToBill(prod);
+      scanBox.value = '';
+      closeScanDropdown();
+      scanBox.focus();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.scan-box-wrap')) closeScanDropdown();
+    });
+
+    // Bill Tabs
+    document.querySelectorAll('.bill-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.bill-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        activeBillIdx = Number(btn.dataset.bill);
+        renderBill();
+        scanBox.focus();
+      });
+    });
+
+    // Categories Grid & Modal
+    function renderCategories() {
+      const map = {};
+      inventory.forEach(p => {
+        const cat = p.category || 'Others';
+        map[cat] = (map[cat] || 0) + 1;
+      });
+      const cats = Object.keys(map).sort((a, b) => a === 'Others' ? 1 : b === 'Others' ? -1 : a.localeCompare(b));
+      categoryGrid.innerHTML = cats.map(cat => `
+        <button class="cat-card" onclick="openCategory('${cat.replace(/'/g, "\\'")}')">
+          ${cat}
+          <span class="cat-count">${map[cat]} items</span>
+        </button>
+      `).join('');
+    }
+
+    window.openCategory = (cat) => {
+      const isHH = bills[activeBillIdx].household;
+      const items = inventory.filter(p => (p.category || 'Others') === cat);
+      modalTitle.textContent = `${cat} Products`;
+      modalBody.innerHTML = items.map(p => `
+        <div class="prod-row" data-code="${p.barcode}">
+          <div>
+            <div class="prod-name">${p.name}</div>
+            <div class="prod-code">${p.barcode}</div>
+          </div>
+          <div class="prod-price">${fmtPrice(getUnitPrice(p, 'PCS', isHH))}</div>
+        </div>
+      `).join('');
+      catModal.classList.add('open');
+    };
+
+    modalBody.addEventListener('click', (e) => {
+      const row = e.target.closest('.prod-row[data-code]');
+      if (!row) return;
+      const prod = inventory.find(p => p.barcode === row.dataset.code);
+      if (prod) addProductToBill(prod);
+    });
+
+    document.getElementById('closeModalBtn').addEventListener('click', () => catModal.classList.remove('open'));
+    catModal.addEventListener('click', (e) => { if (e.target === catModal) catModal.classList.remove('open'); });
+
+    // Record Bill & Today's Sales Log
+    function logSale(bill, type) {
+      const total = bill.items.reduce((s, i) => s + i.price * i.qty, 0);
+      const entry = {
+        id: Date.now(),
+        date: todayKey(),
+        time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+        billNo: bill.billNo || '-',
+        mobileNo: bill.mobileNo || '',
+        household: bill.household,
+        type,
+        total: Number(total.toFixed(2)),
+        items: bill.items.map(i => ({ ...i }))
+      };
+
+      // Avoid double-logging if the exact same billNo is reprinted
+      const dupIdx = salesLog.findIndex(s => s.date === entry.date && s.billNo === entry.billNo && type === 'Printed');
+      if (dupIdx !== -1) {
+        salesLog[dupIdx] = entry;
+      } else {
+        salesLog.unshift(entry);
+      }
+      saveSales();
+      return entry;
+    }
+
+    function getTodaySales() {
+      const today = todayKey();
+      return salesLog.filter(s => s.date === today);
+    }
+
+    function renderSalesBadge() {
+      const todaySales = getTodaySales();
+      const sum = todaySales.reduce((acc, s) => acc + s.total, 0);
+      salesLogBtn.textContent = `Today: ${todaySales.length} ${todaySales.length === 1 ? 'bill' : 'bills'} • ${fmtPrice(sum)}`;
+    }
+
+    function renderSalesModal() {
+      const todaySales = getTodaySales();
+      const sum = todaySales.reduce((acc, s) => acc + s.total, 0);
+      salesModalTitle.textContent = `Today's Sales (${todaySales.length} • ${fmtPrice(sum)})`;
+
+      if (!todaySales.length) {
+        salesModalBody.innerHTML = `<div class="empty-state">No bills recorded today yet.</div>`;
+        return;
+      }
+
+      salesModalBody.innerHTML = todaySales.map(s => `
+        <div class="sale-row">
+          <div>
+            <div class="prod-name">
+              ${s.billNo}
+              <span class="tag ${s.type === 'Recorded' ? 'tag-rec' : 'tag-prt'}">${s.type}</span>
+            </div>
+            <div class="prod-code">${s.time}${s.mobileNo ? ` • ${s.mobileNo}` : ''}</div>
+            <div class="prod-code">${s.items.map(i => `${i.qty} ${i.unit} ${i.name}`).join(', ')}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="prod-price">${fmtPrice(s.total)}</span>
+            <button class="del-btn" onclick="deleteSale(${s.id})" title="Delete record">×</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.deleteSale = (id) => {
+      salesLog = salesLog.filter(s => s.id !== id);
+      saveSales();
+      renderSalesModal();
+    };
+
+    document.getElementById('recordBillBtn').addEventListener('click', () => {
+      const bill = bills[activeBillIdx];
+      if (!bill.items.length) return showToast('Add items before recording');
+      const entry = logSale(bill, 'Recorded');
+      bill.items = [];
+      bill.mobileNo = '';
+      bill.billNo = incrementBillNo(bill.billNo);
+      saveBills();
+      renderBill();
+      scanBox.focus();
+      showToast(`Recorded ${entry.billNo} (${fmtPrice(entry.total)})`);
+    });
+
+    salesLogBtn.addEventListener('click', () => {
+      renderSalesModal();
+      salesModal.classList.add('open');
+    });
+
+    document.getElementById('closeSalesBtn').addEventListener('click', () => salesModal.classList.remove('open'));
+    salesModal.addEventListener('click', (e) => { if (e.target === salesModal) salesModal.classList.remove('open'); });
+
+    document.getElementById('clearTodaySalesBtn').addEventListener('click', () => {
+      const todaySales = getTodaySales();
+      if (!todaySales.length) return;
+      if (!confirm('Clear all recorded bills for today?')) return;
+      const today = todayKey();
+      salesLog = salesLog.filter(s => s.date !== today);
+      saveSales();
+      renderSalesModal();
+    });
+
+    document.getElementById('exportSalesBtn').addEventListener('click', () => {
+      const todaySales = getTodaySales();
+      if (!todaySales.length) return showToast('No sales to export');
+
+      const summaryRows = todaySales.map(s => ({
+        Date: s.date,
+        Time: s.time,
+        'Bill No': s.billNo,
+        Type: s.type,
+        'Mobile No': s.mobileNo,
+        Household: s.household ? 'Yes' : 'No',
+        'Items Count': s.items.length,
+        'Total (Rs)': s.total
+      }));
+
+      const itemRows = [];
+      todaySales.forEach(s => {
+        s.items.forEach(i => {
+          itemRows.push({
+            Date: s.date,
+            Time: s.time,
+            'Bill No': s.billNo,
+            Type: s.type,
+            Barcode: i.barcode,
+            Product: i.name,
+            Unit: i.unit,
+            Qty: i.qty,
+            Price: i.price,
+            Amount: Number((i.price * i.qty).toFixed(2))
+          });
+        });
+      });
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), 'Bills Summary');
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(itemRows), 'Items Sold');
+      XLSX.writeFile(wb, `Sales_${todayKey()}.xlsx`);
+    });
+
+    // Clear Bill
+    document.getElementById('clearBillBtn').addEventListener('click', () => {
+      if (!bills[activeBillIdx].items.length) return;
+      if (!confirm('Clear all items in this bill?')) return;
+      bills[activeBillIdx].items = [];
+      bills[activeBillIdx].mobileNo = '';
+      saveBills();
+      renderBill();
+      scanBox.focus();
+    });
+
+    // Print 58mm Thermal Bill
+    document.getElementById('printBtn').addEventListener('click', () => {
+      const bill = bills[activeBillIdx];
+      if (!bill.items.length) return showToast('Add items before printing');
+
+      logSale(bill, 'Printed');
+      const total = bill.items.reduce((s, i) => s + i.price * i.qty, 0);
+      const now = new Date().toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' });
+
+      document.getElementById('printReceipt').innerHTML = `
+        <h4>${bill.storeName || 'Sahu Provision Store'}</h4>
+        <div>${bill.billNo ? `Bill: ${bill.billNo} | ` : ''}${now}</div>
+        ${bill.mobileNo ? `<div>Mob: ${bill.mobileNo}</div>` : ''}
+        <div class="r-line"></div>
+        <table>
+          <thead>
+            <tr>
+              <th class="col-qty">Qty</th>
+              <th>Item</th>
+              <th class="col-amt">Amt</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${bill.items.map(i => `
+              <tr>
+                <td class="col-qty">${i.qty}</td>
+                <td>${i.name} (${i.unit})</td>
+                <td class="col-amt">${(i.price * i.qty).toFixed(0)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+        <div class="r-line"></div>
+        <div style="display:flex;justify-content:space-between;font-weight:700;font-size:13px;">
+          <span>TOTAL</span>
+          <span>Rs. ${total.toFixed(2)}</span>
+        </div>
+        <div class="r-line"></div>
+        <div style="text-align:center;">Thank you! Visit again.</div>
+      `;
+      window.print();
+    });
+
+    // WhatsApp Bill Share
+    document.getElementById('whatsappBtn').addEventListener('click', () => {
+      const bill = bills[activeBillIdx];
+      if (!bill.items.length) return showToast('Add items before sharing');
+
+      const total = bill.items.reduce((s, i) => s + i.price * i.qty, 0);
+      const lines = [
+        `*${bill.storeName || 'Sahu Provision Store'}*`,
+        `Bill No: ${bill.billNo}`,
+        `--------------------`,
+        ...bill.items.map((i, idx) => `${idx + 1}. ${i.name} (${i.qty} ${i.unit} x ₹${i.price}) = ₹${(i.price * i.qty).toFixed(2)}`),
+        `--------------------`,
+        `*TOTAL: ₹${total.toFixed(2)}*`
+      ];
+      const phone = bill.mobileNo.replace(/\D/g, '');
+      const waNum = phone.length === 10 ? `91${phone}` : phone;
+      const url = `https://wa.me/${waNum}?text=${encodeURIComponent(lines.join('\n'))}`;
+      window.open(url, '_blank');
+    });
+
+    // Init
+    renderInventoryStatus();
+    renderSalesBadge();
+    renderCategories();
+    renderBill();
+  </script>
+</body>
+</html>
